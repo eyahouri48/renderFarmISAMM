@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>RenderFarm ISAMM</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #14161a; color: #e8e8e8; }
+  header { padding: 14px 24px; border-bottom: 1px solid #2c3038; display: flex; gap: 16px; align-items: baseline; }
+  h1 { font-size: 18px; margin: 0; }
+  #link { font-size: 13px; }
+  main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 24px; padding: 24px; }
+  canvas { width: 100%; background: #000; border-radius: 6px; image-rendering: pixelated; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #9aa3b2; margin: 0 0 10px; }
+  section { margin-bottom: 26px; }
+  .card { background: #1d2026; border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+  .muted { color: #9aa3b2; font-size: 12px; }
+  .bar { height: 6px; background: #2c3038; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .bar div { height: 100%; background: #5aa9ff; }
+  label { font-size: 13px; color: #9aa3b2; }
+  #thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  #thumbs a { text-decoration: none; color: #9aa3b2; font-size: 12px; text-align: center; }
+  #thumbs img { display: block; width: 132px; border-radius: 4px; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<header><h1>RenderFarm ISAMM</h1><span id="link" class="muted">connexion…</span></header>
+<main>
+  <div>
+    <canvas id="view" width="320" height="180"></canvas>
+    <p class="muted"><span id="caption">En attente d'un rendu</span> ·
+      <label><input type="checkbox" id="overlay" checked> colorer les tuiles par worker</label></p>
+    <h2 id="thumbsTitle" hidden>Images terminées</h2>
+    <div id="thumbs"></div>
+  </div>
+  <div>
+    <section><h2>Workers connectés</h2><div id="workers"></div></section>
+    <section><h2>Travaux en cours</h2><div id="jobs"></div></section>
+  </div>
+</main>
+<script>
+const COLORS = ["#ff6b6b", "#4dabf7", "#51cf66", "#fcc419", "#cc5de8", "#ff922b", "#22b8cf", "#f06595"];
+const colorOf = {};                       // worker -> couleur, attribuée à sa première apparition
+function color(id) {
+  if (!(id in colorOf)) colorOf[id] = COLORS[Object.keys(colorOf).length % COLORS.length];
+  return colorOf[id];
+}
+function el(tag, cls, text) {             // crée un élément sans jamais utiliser innerHTML
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+const canvas = document.getElementById("view"), ctx = canvas.getContext("2d");
+
+function drawPreview(preview) {
+  const img = new Image();
+  img.onload = () => {
+    canvas.width = preview.width; canvas.height = preview.height;
+    ctx.drawImage(img, 0, 0);
+    if (!document.getElementById("overlay").checked) return;
+    for (const [x, y, w, h, worker] of preview.tiles) {
+      ctx.globalAlpha = 0.28; ctx.fillStyle = color(worker); ctx.fillRect(x, y, w, h);
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = color(worker); ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+    }
+    ctx.globalAlpha = 1;
+  };
+  img.src = "/preview.png?t=" + Date.now();   // paramètre unique : évite le cache du navigateur
+}
+
+let thumbsJob = null;                     // job dont les vignettes sont affichées
+const thumbsShown = new Set();
+function showThumbs(preview) {
+  const box = document.getElementById("thumbs");
+  if (preview.job_id !== thumbsJob) { box.replaceChildren(); thumbsShown.clear(); thumbsJob = preview.job_id; }
+  for (const frame of preview.thumbs || []) {
+    if (thumbsShown.has(frame)) continue;   // déjà affichée : on ne la recharge pas
+    thumbsShown.add(frame);
+    const link = el("a"), img = el("img");
+    link.href = img.src = "/frame/" + encodeURIComponent(preview.job_id) + "/" + frame + ".png";
+    link.target = "_blank"; img.alt = "image " + frame;
+    link.append(img, document.createTextNode("image " + frame));
+    box.append(link);
+  }
+  document.getElementById("thumbsTitle").hidden = thumbsShown.size === 0;
+}
+
+function show(state) {
+  document.getElementById("link").textContent = state.connected
+    ? "coordinateur connecté · " + (state.waiting || 0) + " tuile(s) en attente" : "coordinateur injoignable";
+  const workers = document.getElementById("workers"); workers.replaceChildren();
+  for (const w of state.workers || []) {
+    const card = el("div", "card"), dot = el("span", "dot");
+    dot.style.background = color(w.id);
+    card.append(dot, el("strong", "", w.id), el("div", "muted",
+      w.ip + " · " + w.cpus + " processus · " + w.rendered + " tuiles rendues"));
+    workers.append(card);
+  }
+  if (!(state.workers || []).length) workers.append(el("div", "muted", "aucun"));
+  const jobs = document.getElementById("jobs"); jobs.replaceChildren();
+  for (const j of state.jobs || []) {
+    const card = el("div", "card"), bar = el("div", "bar"), fill = el("div");
+    fill.style.width = (100 * j.done / j.total) + "%"; bar.append(fill);
+    card.append(el("strong", "", "job " + j.job_id), el("div", "muted", j.done + " / " + j.total + " tuiles"), bar);
+    jobs.append(card);
+  }
+  if (!(state.jobs || []).length) jobs.append(el("div", "muted", "aucun"));
+  if (state.preview && state.preview.frame !== null) {
+    document.getElementById("caption").textContent = "job " + state.preview.job_id + " · image " + state.preview.frame;
+    drawPreview(state.preview);
+    showThumbs(state.preview);
+  }
+}
+
+async function refresh() {
+  try { show(await (await fetch("/state")).json()); }
+  catch (e) { document.getElementById("link").textContent = "tableau de bord arrêté"; }
+  setTimeout(refresh, 400);
+}
+refresh();
+</script>
+</body>
+</html>

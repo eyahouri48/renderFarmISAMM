@@ -1,0 +1,32 @@
+{
+  "name": "Démo ISAMM : sphères et miroir",
+  "width": 320,
+  "height": 180,
+  "frames": 24,
+  "samples": 1,
+  "max_depth": 2,
+  "ambient": 0.12,
+  "background": [0.55, 0.72, 0.95],
+  "camera": {"orbit_radius": 7.5, "height": 2.2, "look_at": [0, 0.9, 0], "fov": 60, "start_angle": 20},
+  "lights": [
+    {"position": [-5, 8, 5], "intensity": 0.9},
+    {"position": [6, 5, -3], "intensity": 0.4}
+  ],
+  "plane": {
+    "point": [0, 0, 0], "normal": [0, 1, 0],
+    "material": {"color": [0.92, 0.92, 0.92], "specular": 0.1, "reflectivity": 0.15},
+    "checker_color": [0.15, 0.15, 0.2]
+  },
+  "spheres": [
+    {"center": [0, 1.3, 0], "radius": 1.3,
+     "material": {"color": [0.9, 0.9, 0.95], "specular": 0.9, "shininess": 120, "reflectivity": 0.7}},
+    {"center": [-2.6, 0.8, 1.2], "radius": 0.8,
+     "material": {"color": [0.9, 0.2, 0.25], "specular": 0.5}},
+    {"center": [2.4, 0.7, 1.0], "radius": 0.7, "bounce": 1.5,
+     "material": {"color": [0.2, 0.45, 0.95], "specular": 0.6}},
+    {"center": [1.2, 0.5, -2.4], "radius": 0.5,
+     "material": {"color": [0.25, 0.8, 0.35], "specular": 0.4}},
+    {"center": [-1.0, 0.4, -2.2], "radius": 0.4,
+     "material": {"color": [0.95, 0.75, 0.15], "specular": 0.7, "reflectivity": 0.2}}
+  ]
+}
