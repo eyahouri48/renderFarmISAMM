@@ -57,10 +57,7 @@ renderfarm/
 ├── dashboard/         # ÉTAPE 6 : tableau de bord web en direct (asyncio)
 ├── demo/              # ÉTAPE 5 : lanceur local + simulation de panne
 ├── scenes/demo.json
-├── tests/
-└── docs/
-    ├── EXPLICATIONS.md    # chaque choix expliqué + questions probables, étape par étape
-    └── PRESENTATION.md    # plan des slides, scénario de démo, liste de contrôle
+
 ```
 
 ## 4. Plan de développement
